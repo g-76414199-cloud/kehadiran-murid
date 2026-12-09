@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1E4FA3">
+  <title>Sistem Kehadiran Murid SK Batu Sembilan</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="appbar">
+    <img src="icons/icon-192.png" alt="" width="32" height="32">
+    <span>Kehadiran Murid SK Batu Sembilan</span>
+  </header>
+  <main class="wrap">
+    <section class="card">
+      <h1>Fasa 0: Uji sambungan</h1>
+      <p>Memastikan halaman ini boleh bercakap dengan pelayan (Apps Script).</p>
+      <dl class="info">
+        <dt>Versi app</dt><dd id="ver">-</dd>
+        <dt>URL API</dt><dd id="api">-</dd>
+        <dt>Rangkaian</dt><dd id="net">-</dd>
+      </dl>
+      <button id="btn" class="btn">Uji sambungan</button>
+      <div id="out" class="out" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
