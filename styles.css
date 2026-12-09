@@ -191,3 +191,49 @@ table.dt tbody tr:nth-child(even) td { background: #FAFBFC; }
   .appbar .title { font-size: 13px; }
   .appbar .who span { display: none; }
 }
+
+/* ================= Fasa 3: kehadiran ================= */
+.linkbtn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.yearhead { margin: 16px 0 8px; font-size: 18px; }
+.classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.classcard {
+  display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-height: 76px;
+  color: var(--text); text-decoration: none; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+a.classcard:hover { border-color: var(--primary); background: #F7FAFF; }
+a.classcard:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.classcard.disabled { opacity: .6; }
+.classhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+
+.toolrow { display: flex; gap: 8px; margin-bottom: 12px; }
+.pupilgrid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 720px) { .pupilgrid { grid-template-columns: 1fr 1fr; } }
+.pupil {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px;
+  border: 2px solid var(--border); border-radius: 10px; background: #fff; font: inherit; color: var(--text); text-align: left; cursor: pointer;
+}
+.pupil .pname { font-weight: 600; word-break: break-word; }
+.pupil .pstate { flex: none; font-size: 13px; font-weight: 700; color: var(--success); }
+.pupil.absent { background: #FDECEA; border-color: var(--danger); }
+.pupil.absent .pstate { color: var(--danger); }
+.pupil:disabled { opacity: .6; cursor: not-allowed; }
+.pupil:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.actbar {
+  position: sticky; bottom: var(--nav-h); z-index: 10; margin: 16px -16px 0; padding: 10px 16px;
+  background: #fff; border-top: 1px solid var(--border); box-shadow: 0 -2px 6px rgba(0,0,0,.08);
+  display: flex; flex-direction: column; gap: 8px;
+}
+@media (min-width: 1024px) { .actbar { bottom: 0; flex-direction: row; align-items: center; justify-content: space-between; margin: 16px 0 0; border-radius: 10px; } .actbar .btn { width: auto; min-width: 160px; } }
+.actbar .counts { display: flex; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.actbar .counts .sep { color: var(--border); }
+.actbar .counts b { font-size: 18px; }
+
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (min-width: 640px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+.stat { background: #fff; border-radius: 12px; padding: 12px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.stat .statv { font-size: 32px; font-weight: 700; line-height: 1.2; }
+.stat.good .statv { color: var(--success); }
+.stat.bad .statv { color: var(--danger); }
+.namelist { margin: 8px 0; padding-left: 24px; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.btnrow .btn { flex: 1 1 160px; }

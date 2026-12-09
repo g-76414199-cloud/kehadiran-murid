@@ -136,6 +136,8 @@
     '/password': { roles: ADMIN, render: renderPassword, label: 'Tukar Kata Laluan', icon: 'lock', more: true },
     '/dashboard': { roles: BOTH, render: renderDashboard, label: 'Dashboard', icon: 'dashboard', bottom: true },
     '/kelas': { roles: BOTH, label: 'Ambil Kehadiran', icon: 'attendance', bottom: true, fasa: 3 },
+    '/borang': { roles: BOTH, label: 'Borang Kehadiran', parent: '/kelas', fasa: 3 },
+    '/ringkasan': { roles: BOTH, label: 'Ringkasan Kehadiran', parent: '/kelas', fasa: 3 },
     '/sejarah': { roles: BOTH, label: 'Sejarah', icon: 'history', bottom: true, fasa: 3 },
     '/sync': { roles: BOTH, label: 'Status Sync', icon: 'sync', more: true, fasa: 5 },
     '/urus-kelas': { roles: ADMIN, label: 'Kelas', icon: 'classes', more: true, fasa: 2 },
@@ -152,8 +154,18 @@
     if (location.hash === target) render(); else location.hash = target;
   }
   function currentPath() {
-    var p = (location.hash || '').replace(/^#/, '') || '/dashboard';
+    var p = (location.hash || '').replace(/^#/, '').split('?')[0] || '/dashboard';
     return ROUTES[p] ? p : '/dashboard';
+  }
+  function query() {
+    var q = {}, s = (location.hash || '').split('?')[1] || '';
+    s.split('&').forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf('=');
+      var k = decodeURIComponent(i < 0 ? kv : kv.slice(0, i));
+      q[k] = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1));
+    });
+    return q;
   }
   function allowed(route) { return !route.roles || (session && route.roles.indexOf(session.user.role) >= 0); }
 
@@ -176,7 +188,7 @@
     if (!allowed(route)) page = renderForbidden();
     else if (route.render) page = route.render();
     else page = renderPlaceholder(route);
-    root.appendChild(shell(path, page));
+    root.appendChild(shell(ROUTES[path].parent || path, page));
     window.scrollTo(0, 0);
   }
 
@@ -580,7 +592,7 @@
 
   /* ================= Eksport & mula ================= */
   window.SKBS = {
-    h: h, icon: icon, toast: toast, api: api, ROUTES: ROUTES, go: go, render: render,
+    query: query, h: h, icon: icon, toast: toast, api: api, ROUTES: ROUTES, go: go, render: render,
     session: function () { return session; },
     modal: modal, confirmDialog: confirmDialog, showSecret: showSecret, copyText: copyText,
     field: field, selectEl: selectEl, statusBadge: statusBadge, table: table, pager: pager,
