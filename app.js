@@ -446,9 +446,150 @@
     ]);
   }
 
-  /* ================= Mula ================= */
-  render();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ });
+  /* ================= Komponen kongsi (dipakai skrin admin) ================= */
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = resolve;
+      s.onerror = function () { reject(new Error('Gagal memuatkan ' + src + '. Semak sambungan internet.')); };
+      document.head.appendChild(s);
+    });
   }
+
+  // Modal: body ialah node. buttons: [{text, kind:'primary'|'secondary'|'danger', onclick(close, btn)}]
+  function modal(opts) {
+    var prev = document.activeElement;
+    var overlay = h('div', { class: 'modal-overlay' });
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (prev && prev.focus) { try { prev.focus(); } catch (e) { /* abaikan */ } }
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    var btns = (opts.buttons || []).map(function (b) {
+      var el = h('button', { type: 'button', class: 'btn auto ' + (b.kind === 'danger' ? 'danger' : b.kind === 'secondary' ? 'secondary' : ''), text: b.text });
+      el.addEventListener('click', function () { b.onclick(close, el); });
+      return el;
+    });
+    var box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title }, [
+      h('h2', { text: opts.title }),
+      h('div', { class: 'modal-body' }, [opts.body]),
+      h('div', { class: 'modal-actions' }, btns)
+    ]);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey);
+    var first = box.querySelector('input,select,textarea') || box.querySelector('button');
+    if (first) first.focus();
+    return { close: close, box: box };
+  }
+
+  function confirmDialog(message, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      modal({
+        title: opts.title || 'Pengesahan',
+        body: h('p', { text: message }),
+        buttons: [
+          { text: 'Batal', kind: 'secondary', onclick: function (close) { close(); resolve(false); } },
+          { text: opts.confirmText || 'Sahkan', kind: opts.danger ? 'danger' : 'primary', onclick: function (close) { close(); resolve(true); } }
+        ]
+      });
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { toast('Disalin.'); }, function () { toast('Tidak dapat menyalin. Salin secara manual.', true); });
+    }
+    toast('Tidak dapat menyalin. Salin secara manual.', true);
+    return Promise.resolve();
+  }
+
+  // Papar nilai rahsia sekali sahaja (kata laluan sementara / kod akses).
+  function showSecret(title, items, note) {
+    var body = h('div', {}, [
+      h('div', { class: 'alert warn', text: note || 'Catat sekarang. Nilai ini tidak akan dipaparkan lagi.' })
+    ].concat(items.map(function (it) {
+      return h('div', { class: 'secret' }, [
+        h('div', { class: 'small muted', text: it.label }),
+        h('div', { class: 'secret-row' }, [
+          h('code', { text: it.value }),
+          h('button', { type: 'button', class: 'btn secondary auto', text: 'Salin', onclick: function () { copyText(it.value); } })
+        ])
+      ]);
+    })));
+    return modal({ title: title, body: body, buttons: [{ text: 'Selesai', onclick: function (close) { close(); } }] });
+  }
+
+  function field(label, input, hint) {
+    var id = input.id || ('f' + Math.random().toString(36).slice(2, 8));
+    input.id = id;
+    return h('div', { class: 'field' }, [h('label', { for: id, text: label }), input, hint ? h('div', { class: 'small muted', text: hint }) : null]);
+  }
+  function selectEl(options, value, attrs) {
+    var s = h('select', Object.assign({ class: 'input' }, attrs || {}), options.map(function (o) {
+      return h('option', { value: o.value, text: o.label });
+    }));
+    if (value !== undefined && value !== null) s.value = String(value);
+    return s;
+  }
+  function statusBadge(s) {
+    var cls = s === 'Aktif' ? 'ok' : (s === 'Tidak aktif' || s === 'Arkib') ? 'off' : 'warn';
+    return h('span', { class: 'badge ' + cls, text: s });
+  }
+
+  // Jadual (bertukar menjadi kad di telefon melalui CSS). cols: [{label, key | render(row)}]
+  function table(cols, rows, emptyText) {
+    if (!rows.length) return h('p', { class: 'muted', text: emptyText || 'Tiada data.' });
+    var thead = h('thead', {}, [h('tr', {}, cols.map(function (c) { return h('th', { text: c.label }); }))]);
+    var tbody = h('tbody', {}, rows.map(function (r) {
+      return h('tr', {}, cols.map(function (c) {
+        var v = c.render ? c.render(r) : r[c.key];
+        return h('td', { 'data-label': c.label }, [v == null ? '' : (typeof v === 'object' ? v : String(v))]);
+      }));
+    }));
+    return h('div', { class: 'tablewrap' }, [h('table', { class: 'dt' }, [thead, tbody])]);
+  }
+
+  function pager(state, onPage) {
+    var pages = Math.max(1, Math.ceil(state.total / state.limit));
+    return h('div', { class: 'pager' }, [
+      h('button', { type: 'button', class: 'btn secondary auto', text: 'Sebelum', disabled: state.page <= 1, onclick: function () { onPage(state.page - 1); } }),
+      h('span', { class: 'small muted', text: 'Halaman ' + state.page + ' / ' + pages + ' (' + state.total + ' rekod)' }),
+      h('button', { type: 'button', class: 'btn secondary auto', text: 'Seterusnya', disabled: state.page >= pages, onclick: function () { onPage(state.page + 1); } })
+    ]);
+  }
+
+  // Jalankan tindakan async pada butang: lumpuhkan + teks sibuk, toast ralat.
+  function withBusy(btn, busyText, fn) {
+    var orig = btn.textContent;
+    btn.disabled = true; btn.textContent = busyText;
+    return Promise.resolve().then(fn).catch(function (e) {
+      toast(e && e.message ? e.message : 'Ralat', true);
+    }).then(function (v) { btn.disabled = false; btn.textContent = orig; return v; });
+  }
+
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso || '';
+    var days = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return days[d.getUTCDay()] + ', ' + m[3] + '/' + m[2] + '/' + m[1];
+  }
+
+  /* ================= Eksport & mula ================= */
+  window.SKBS = {
+    h: h, icon: icon, toast: toast, api: api, ROUTES: ROUTES, go: go, render: render,
+    session: function () { return session; },
+    modal: modal, confirmDialog: confirmDialog, showSecret: showSecret, copyText: copyText,
+    field: field, selectEl: selectEl, statusBadge: statusBadge, table: table, pager: pager,
+    withBusy: withBusy, loadScript: loadScript, fmtDate: fmtDate,
+    start: function () {
+      render();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ });
+      }
+    }
+  };
 })();

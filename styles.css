@@ -133,3 +133,61 @@ h3 { font-size: 16px; margin: 0 0 4px; }
 .toast { background: var(--success); color: #fff; padding: 10px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.25); max-width: 90vw; }
 .toast.err { background: var(--danger); }
 @media (min-width: 1024px) { #toasts { bottom: 24px; } }
+
+/* ================= Fasa 2: komponen admin ================= */
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger:hover { background: #9f1f1f; }
+.btn.danger:disabled, .btn.secondary:disabled { background: #E5E7EB; color: #6B7280; border-color: #E5E7EB; }
+.badge.ok { background: #E8F5E9; color: var(--success); }
+.badge.off { background: #E5E7EB; color: #374151; }
+.badge.warn { background: #FEF3C7; color: var(--warning); }
+.badge.bad { background: #FDECEA; color: var(--danger); }
+
+.pagehead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.pagehead h1 { margin: 0; }
+.pagehead-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.filters { display: grid; grid-template-columns: 1fr; gap: 0 12px; }
+@media (min-width: 640px) { .filters { grid-template-columns: repeat(3, 1fr); } }
+hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+textarea.input { min-height: 120px; resize: vertical; }
+details.more { margin-top: 12px; }
+details.more summary { cursor: pointer; color: var(--primary); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.radio { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 400 !important; }
+.radio input { width: 20px; height: 20px; flex: none; }
+.daychecks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.errlist { padding-left: 20px; font-size: 14px; max-height: 240px; overflow: auto; }
+.sheetcard { margin-bottom: 12px; }
+
+/* Jadual: kad di telefon */
+.tablewrap { overflow-x: auto; }
+table.dt { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.dt th { background: #F3F4F6; text-align: left; padding: 10px 12px; font-weight: 700; position: sticky; top: 0; }
+table.dt td { padding: 10px 12px; border-bottom: 1px solid #E5E7EB; vertical-align: middle; }
+table.dt tbody tr:nth-child(even) td { background: #FAFBFC; }
+@media (max-width: 639px) {
+  table.dt, table.dt tbody, table.dt tr, table.dt td { display: block; width: 100%; }
+  table.dt thead { display: none; }
+  table.dt tr { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; padding: 4px 0; background: #fff; }
+  table.dt td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 6px 12px; text-align: right; background: transparent !important; }
+  table.dt td::before { content: attr(data-label); font-weight: 600; color: var(--muted); text-align: left; flex: none; }
+  table.dt td .actions { justify-content: flex-end; }
+}
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+.modal { background: #fff; border-radius: 12px; width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.secret { margin-bottom: 12px; }
+.secret-row { display: flex; align-items: center; gap: 8px; }
+.secret-row code { flex: 1; font-size: 18px; font-weight: 700; background: #F3F4F6; padding: 10px 12px; border-radius: 8px; word-break: break-all; user-select: all; }
+
+/* Bar kemajuan import */
+.bar { height: 12px; background: #E5E7EB; border-radius: 999px; overflow: hidden; margin: 12px 0; }
+.bar span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .2s; }
+@media (max-width: 480px) {
+  .appbar { gap: 8px; padding: 8px 12px; }
+  .appbar .title { font-size: 13px; }
+  .appbar .who span { display: none; }
+}
