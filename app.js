@@ -83,7 +83,9 @@
   }
   function clearSession(message) {
     session = null;
-    lsDel(K_SESS); // cache senarai guru dikekalkan untuk skrin login
+    lsDel(K_SESS);
+    try { sessionStorage.removeItem('skbs_dash'); } catch (e) { /* abaikan */ }
+    // cache senarai guru dikekalkan untuk skrin login
     flash = message || null;
   }
 

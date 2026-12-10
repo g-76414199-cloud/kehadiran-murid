@@ -3,7 +3,7 @@ importScripts('config.js');
 
 var CACHE = 'kehadiran-' + APP_VERSION;
 var SHELL = [
-  './', 'index.html', 'styles.css', 'app.js', 'importlib.js', 'screens-admin.js', 'screens-kehadiran.js', 'start.js', 'config.js',
+  './', 'index.html', 'styles.css', 'app.js', 'importlib.js', 'screens-admin.js', 'screens-kehadiran.js', 'screens-dashboard.js', 'start.js', 'config.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

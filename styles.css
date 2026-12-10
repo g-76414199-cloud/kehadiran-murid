@@ -237,3 +237,18 @@ a.classcard:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px;
 .namelist { margin: 8px 0; padding-left: 24px; }
 .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .btnrow .btn { flex: 1 1 160px; }
+
+/* ================= Fasa 4: dashboard ================= */
+.stats.three { grid-template-columns: repeat(3, 1fr); }
+.stat .statv { font-variant-numeric: tabular-nums; }
+.cta { width: 100%; min-height: 56px; font-size: 18px; margin-bottom: 16px; text-decoration: none; }
+@media (min-width: 640px) { .cta { width: auto; padding: 0 32px; } }
+.progresshead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; background: #fff; border: 1px solid var(--warning); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
+.clsname { font-weight: 700; color: var(--primary); text-decoration: none; }
+.clsname:hover { text-decoration: underline; }
+.bigline { font-size: 20px; font-weight: 700; }
+details.absentlist { margin-top: 6px; }
+details.absentlist summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+details.absentlist .namelist { margin: 4px 0 0; font-size: 14px; }
