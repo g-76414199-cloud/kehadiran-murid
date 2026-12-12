@@ -165,7 +165,7 @@
         var me = uid();
         var item = items.filter(function (i) { return i.status === 'Menunggu' && i.uid === me; })[0];
         if (!item) return;
-        return api('submitAttendance', { tarikh: item.tarikh, class_id: item.class_id, absent: item.absent, client_ref: item.client_ref, sumber: 'Offline-sync' })
+        return api('submitAttendance', { tarikh: item.tarikh, class_id: item.class_id, absent: item.absent, client_ref: item.client_ref, sumber: 'Offline-sync' }, { timeout: 45000 })
           .then(function (r) {
             sent++;
             rememberRecord(r);

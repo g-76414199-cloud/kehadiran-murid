@@ -254,7 +254,7 @@
             }, function () { gagal('Tidak dapat menyimpan dalam peranti. Jangan tutup skrin ini; cuba lagi bila ada sambungan.'); });
         }
         if (navigator.onLine === false) return beratur();
-        api('submitAttendance', { tarikh: tarikh, class_id: cls.class_id, absent: ids, client_ref: ref }).then(function (r) {
+        api('submitAttendance', { tarikh: tarikh, class_id: cls.class_id, absent: ids, client_ref: ref }, { timeout: 45000 }).then(function (r) {
           S.data.removeFor(tarikh, cls.class_id); // item lama dalam baris gilir tidak boleh menimpa hantaran ini
           S.data.rememberRecord(r);
           lastResult = r;

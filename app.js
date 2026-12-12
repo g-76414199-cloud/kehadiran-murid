@@ -96,7 +96,7 @@
     if (!API_URL) return Promise.reject(apiError('API_URL belum ditetapkan dalam config.js', 0));
     var token = opts.noAuth ? '' : (session ? session.token : '');
     var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
+    var timer = setTimeout(function () { ctrl.abort(); }, opts.timeout || 20000);
     return fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
