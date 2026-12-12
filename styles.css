@@ -252,3 +252,11 @@ a.classcard:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px;
 details.absentlist { margin-top: 6px; }
 details.absentlist summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 36px; display: flex; align-items: center; }
 details.absentlist .namelist { margin: 4px 0 0; font-size: 14px; }
+
+/* ================= Fasa 5: offline ================= */
+.syncbadge { text-decoration: none; white-space: nowrap; }
+.syncbadge.warn { background: #FEF3C7; color: var(--warning); }
+.syncbadge.ok { background: #E8F5E9; color: var(--success); }
+.syncbadge.bad { background: #FDECEA; color: var(--danger); }
+/* Telefon: jimatkan ruang header (lencana "Online" disorok; "Offline" tetap dipaparkan) */
+@media (max-width: 480px) { .appbar .badge.online { display: none; } }

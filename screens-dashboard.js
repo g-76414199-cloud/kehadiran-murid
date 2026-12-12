@@ -3,17 +3,9 @@
   'use strict';
   var S = window.SKBS, h = S.h, api = S.api;
   var oldRender = S.ROUTES['/dashboard'].render; // rangka Fasa 1 (diagnostik) dikekalkan di bawah
-  var K_CACHE = 'skbs_dash';
 
   function hhmm(ts) { return ts && ts.length >= 16 ? ts.slice(11, 16) : ''; }
   function qs(o) { return Object.keys(o).filter(function (k) { return o[k]; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); }
-  function cacheGet(key) {
-    try { var c = JSON.parse(sessionStorage.getItem(K_CACHE) || 'null'); return c && c.key === key ? c : null; } catch (e) { return null; }
-  }
-  function cachePut(key, data) {
-    try { sessionStorage.setItem(K_CACHE, JSON.stringify({ key: key, at: Date.now(), data: data })); } catch (e) { /* abaikan */ }
-  }
-
   function stat(label, value, kind) {
     return h('div', { class: 'stat ' + kind }, [h('div', { class: 'statv', text: String(value) }), h('div', { class: 'small', text: label })]);
   }
@@ -26,23 +18,31 @@
     var stamp = h('span', { class: 'small muted' });
     var root = h('div', { class: 'page' });
     var cacheKey = u.uid + '|' + tarikhPilih;
-    var timer = null, busy = false;
+    var timer = null, busy = false, segar = false;
+    var note = h('div', { class: 'alert warn hidden', role: 'status' });
 
     function load(manual) {
       if (busy) return;
       busy = true;
       api('getDashboard', tarikhPilih ? { tarikh: tarikhPilih } : {}).then(function (d) {
-        cachePut(cacheKey, d);
+        segar = true;
+        S.data.dashPut(cacheKey, d);
         draw(d, null);
       }).catch(function (e) {
-        var c = cacheGet(cacheKey);
-        if (c) draw(c.data, 'Tidak dapat dikemas kini (' + e.message + '). Papar data tersimpan pada ' + new Date(c.at).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) + '.');
-        else {
+        return S.data.dashGet(cacheKey).then(function (c) {
+          if (c) return draw(c.data, 'Tidak dapat dikemas kini (' + e.message + '). Papar data tersimpan pada ' + new Date(c.at).toLocaleString('ms-MY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '.');
           content.textContent = '';
           content.appendChild(h('div', { class: 'alert err' }, [h('div', { text: 'Gagal memuatkan dashboard: ' + e.message }),
             h('button', { type: 'button', class: 'btn secondary auto', style: 'margin-top:8px', text: 'Cuba lagi', onclick: function () { load(true); } })]));
-        }
-      }).then(function () { busy = false; });
+        });
+      }).then(function () { busy = false; return tandaBeratur(); });
+    }
+    function tandaBeratur() {
+      return S.data.queueAll().then(function (items) {
+        var n = items.filter(function (i) { return i.status !== 'Dihantar'; }).length;
+        note.textContent = n ? n + ' hantaran dari peranti ini belum sampai ke pelayan dan belum dikira. Lihat Status Sync.' : '';
+        note.classList.toggle('hidden', !n);
+      });
     }
 
     function draw(d, warning) {
@@ -113,14 +113,20 @@
       root.appendChild(h('div', { class: 'filters' }, [S.field('Tarikh (kosong = hari ini)', inp)]));
     }
     root.appendChild(h('p', { class: 'muted', text: 'Selamat datang, ' + u.nama + '.' }));
+    root.appendChild(note);
     root.appendChild(content);
     var diag = h('details', { class: 'more' }, [h('summary', { text: 'Diagnostik' })]);
     try { diag.appendChild(oldRender().querySelector('.card:last-child') || document.createTextNode('')); } catch (e) { /* abaikan */ }
     root.appendChild(diag);
 
-    var c0 = cacheGet(cacheKey);
-    if (c0) draw(c0.data, null); else content.appendChild(h('p', { class: 'muted', text: 'Memuatkan...' }));
+    content.appendChild(h('p', { class: 'muted', text: 'Memuatkan...' }));
+    S.data.dashGet(cacheKey).then(function (c0) { if (c0 && !segar) draw(c0.data, null); });
     load(false);
+    function onSync() {
+      if (!document.body.contains(root)) return window.removeEventListener('skbs:synced', onSync);
+      load(false);
+    }
+    window.addEventListener('skbs:synced', onSync);
     // Muat semula automatik setiap 60 saat selagi skrin ini terbuka dan tab kelihatan.
     timer = setInterval(function () {
       if (!document.body.contains(root)) { clearInterval(timer); return; }

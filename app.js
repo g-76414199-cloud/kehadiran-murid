@@ -80,11 +80,11 @@
   function saveSession(data) {
     session = { token: data.token, exp: data.exp, user: data.user };
     lsSet(K_SESS, JSON.stringify(session));
+    setTimeout(function () { window.dispatchEvent(new Event('skbs:login')); }, 0);
   }
   function clearSession(message) {
     session = null;
     lsDel(K_SESS);
-    try { sessionStorage.removeItem('skbs_dash'); } catch (e) { /* abaikan */ }
     // cache senarai guru dikekalkan untuk skrin login
     flash = message || null;
   }
@@ -141,7 +141,7 @@
     '/borang': { roles: BOTH, label: 'Borang Kehadiran', parent: '/kelas', fasa: 3 },
     '/ringkasan': { roles: BOTH, label: 'Ringkasan Kehadiran', parent: '/kelas', fasa: 3 },
     '/sejarah': { roles: BOTH, label: 'Sejarah', icon: 'history', bottom: true, fasa: 3 },
-    '/sync': { roles: BOTH, label: 'Status Sync', icon: 'sync', more: true, fasa: 5 },
+    '/sync': { roles: BOTH, label: 'Status Sync', icon: 'sync', more: true },
     '/urus-kelas': { roles: ADMIN, label: 'Kelas', icon: 'classes', more: true, fasa: 2 },
     '/murid': { roles: ADMIN, label: 'Murid & Import', icon: 'pupils', more: true, fasa: 2 },
     '/akses': { roles: ADMIN, label: 'Admin, Guru & Kod Akses', icon: 'key', more: true, fasa: 2 },
@@ -191,6 +191,7 @@
     else if (route.render) page = route.render();
     else page = renderPlaceholder(route);
     root.appendChild(shell(ROUTES[path].parent || path, page));
+    window.dispatchEvent(new Event('skbs:shell'));
     window.scrollTo(0, 0);
   }
 
@@ -203,6 +204,7 @@
       h('img', { class: 'logo', src: 'icons/icon-192.png', alt: '' }),
       h('div', { class: 'title', text: 'Kehadiran Murid SK Batu Sembilan' }),
       net,
+      h('a', { class: 'badge syncbadge hidden', id: 'syncbadge', href: '#/sync' }),
       h('div', { class: 'who' }, [h('b', { text: u.nama }), h('span', { text: u.role === 'Admin' ? 'Admin' : 'Guru' })]),
       h('button', { class: 'iconbtn', 'aria-label': 'Log keluar', title: 'Log keluar', onclick: logout }, [icon('logout')])
     ]);
@@ -237,9 +239,17 @@
     return h('nav', { class: 'bottomnav', 'aria-label': 'Menu utama' }, items);
   }
 
+  // Baris gilir kekal dalam peranti selepas log keluar; ingatkan pengguna jika ada yang belum dihantar.
   function logout() {
-    clearSession();
-    go('/login');
+    function keluar() { clearSession(); go('/login'); }
+    var d = window.SKBS.data;
+    if (!d) return keluar();
+    d.queueAll().then(function (items) {
+      var n = items.filter(function (i) { return i.status !== 'Dihantar' && i.uid === session.user.uid; }).length;
+      if (!n) return keluar();
+      confirmDialog(n + ' hantaran belum sampai ke pelayan. Ia kekal dalam peranti ini dan hanya dihantar bila anda log masuk semula. Log keluar?', { confirmText: 'Log keluar' })
+        .then(function (yes) { if (yes) keluar(); });
+    }, keluar);
   }
 
   window.addEventListener('hashchange', render);
@@ -601,6 +611,7 @@
     withBusy: withBusy, loadScript: loadScript, fmtDate: fmtDate,
     start: function () {
       render();
+      if (window.SKBS.data) window.SKBS.data.start();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ });
       }

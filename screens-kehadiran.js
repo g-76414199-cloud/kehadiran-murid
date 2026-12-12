@@ -48,16 +48,8 @@
     return h('a', { class: 'btn auto linkbtn' + (kind === 'secondary' ? ' secondary' : ''), href: href, text: text });
   }
 
-  /* ---------- Data kelas/murid (disimpan dalam memori; IndexedDB pada Fasa 5) ---------- */
-  var boot = null; // { token, at, data }
-  function getBoot(force) {
-    var tok = S.session() && S.session().token;
-    if (!force && boot && boot.token === tok && Date.now() - boot.at < 120000) return Promise.resolve(boot.data);
-    return api('getBootstrap').then(function (d) {
-      boot = { token: tok, at: Date.now(), data: d };
-      return d;
-    });
-  }
+  /* ---------- Data kelas/murid: offline.js (IndexedDB) ---------- */
+  function getBoot(force) { return S.data.getBoot(force); }
   function classById(b, id) { return b.classes.filter(function (c) { return c.class_id === id; })[0]; }
 
   var lastResult = null; // hasil hantaran terkini untuk S-06
@@ -76,7 +68,19 @@
       getBoot(force).then(function (b) {
         var tarikh = isAdmin() && /^\d{4}-\d{2}-\d{2}$/.test(q.t || '') && q.t <= b.today ? q.t : b.today;
         drawDate(b, tarikh);
-        return api('listRecords', { dari: tarikh, hingga: tarikh }).then(function (rec) { draw(b, tarikh, rec.rows); });
+        function papar(rows, lama) {
+          return S.data.queueAll().then(function (items) {
+            var tunggu = {};
+            items.forEach(function (i) { if (i.tarikh === tarikh && i.status !== 'Dihantar') tunggu[i.class_id] = i; });
+            draw(b, tarikh, rows, tunggu, lama);
+          });
+        }
+        function tersimpan() { return S.data.getDay(tarikh).then(function (rows) { return papar(rows || [], true); }); }
+        if (b.offline) return tersimpan();
+        return api('listRecords', { dari: tarikh, hingga: tarikh }).then(function (rec) {
+          S.data.rememberDay(tarikh, rec.rows);
+          return papar(rec.rows, false);
+        }, function (e) { if (S.data.isNetErr(e)) return tersimpan(); throw e; });
       }).catch(function (e) { setContent(box, loadError(e, function () { load(true); })); });
     }
 
@@ -94,10 +98,12 @@
       dateBox.appendChild(h('div', {}, kids));
     }
 
-    function draw(b, tarikh, rows) {
+    function draw(b, tarikh, rows, tunggu, lama) {
       var byClass = {};
       rows.forEach(function (r) { byClass[r.class_id] = r; });
+      Object.keys(tunggu).forEach(function (k) { byClass[k] = S.data.localSummary(tunggu[k]); });
       var wrap = h('div');
+      if (lama) wrap.appendChild(h('div', { class: 'alert warn', text: 'Tiada sambungan. Menggunakan data tersimpan dalam peranti; status kelas lain mungkin tidak terkini.' }));
       var sebab = bukanHariSekolah(tarikh, b.settings);
       var blocked = !!sebab && !isAdmin();
       if (sebab) {
@@ -124,7 +130,7 @@
         var r = byClass[c.class_id];
         var jumlah = counts[c.class_id] || 0;
         var status = r
-          ? h('span', { class: 'badge ok', text: 'Sudah' })
+          ? (r.pending ? h('span', { class: 'badge ' + (r.status === 'Gagal' ? 'bad' : 'warn'), text: r.status === 'Gagal' ? 'Gagal hantar' : 'Menunggu hantar' }) : h('span', { class: 'badge ok', text: 'Sudah' }))
           : h('span', { class: 'badge warn', text: 'Belum' });
         var detail = r
           ? h('div', { class: 'small' }, [
@@ -157,8 +163,16 @@
       var tarikh = /^\d{4}-\d{2}-\d{2}$/.test(q.t || '') ? q.t : b.today;
       var cls = classById(b, q.k || '');
       if (!cls) { S.go('/kelas'); return; }
-      return api('getAttendance', { tarikh: tarikh, class_id: cls.class_id }).then(function (res) {
-        draw(b, cls, tarikh, res);
+      function tersimpan() {
+        return S.data.getRecord(tarikh, cls.class_id).then(function (r) { draw(b, cls, tarikh, { record: r || null, takPasti: !r }); });
+      }
+      return S.data.pendingFor(tarikh, cls.class_id).then(function (item) {
+        if (item) return draw(b, cls, tarikh, { record: S.data.localSummary(item) });
+        if (b.offline) return tersimpan();
+        return api('getAttendance', { tarikh: tarikh, class_id: cls.class_id }).then(function (res) {
+          S.data.rememberRecord(res.record);
+          draw(b, cls, tarikh, res);
+        }, function (e) { if (S.data.isNetErr(e)) return tersimpan(); throw e; });
       });
     }).catch(function (e) {
       setContent(box, h('div', {}, [pageTitle('Borang Kehadiran'), loadError(e, function () { S.render(); }), link('Kembali ke senarai kelas', '#/kelas', 'secondary')]));
@@ -187,7 +201,8 @@
       var ref = null, refSig = null, sending = false;
       var errBox = h('div', { class: 'alert err hidden', role: 'alert' });
       var cH = h('b'), cT = h('b'), cJ = h('b');
-      var submit = h('button', { type: 'button', class: 'btn', text: rec ? 'Hantar kemas kini' : 'Hantar' });
+      var label = rec ? 'Hantar kemas kini' : 'Hantar';
+      var submit = h('button', { type: 'button', class: 'btn', text: label });
       var btnById = {};
 
       function nAbsent() { return pupils.filter(function (p) { return absent[p.pupil_id]; }).length; }
@@ -218,19 +233,36 @@
       }));
 
       function doSend() {
-        var ids = pupils.filter(function (p) { return absent[p.pupil_id]; }).map(function (p) { return p.pupil_id; });
+        var chosen = pupils.filter(function (p) { return absent[p.pupil_id]; });
+        var ids = chosen.map(function (p) { return p.pupil_id; });
         var sig = ids.slice().sort().join(',');
         if (!ref || sig !== refSig) { ref = uuid(); refSig = sig; } // ref sama untuk cuba semula = idempotent
         sending = true; submit.disabled = true; submit.textContent = 'Menghantar...';
         errBox.classList.add('hidden');
+        var ringkasanUrl = '/ringkasan?' + qs({ k: cls.class_id, t: tarikh === b.today ? '' : tarikh });
+        function gagal(msg) {
+          sending = false; submit.disabled = false; submit.textContent = label;
+          errBox.textContent = msg; errBox.classList.remove('hidden');
+        }
+        function beratur() {
+          S.data.enqueue({ client_ref: ref, tarikh: tarikh, class_id: cls.class_id, nama_kelas: cls.nama_kelas, absent: ids,
+            absent_names: chosen.map(function (p) { return p.nama; }), jumlah: pupils.length })
+            .then(function (item) {
+              lastResult = S.data.localSummary(item);
+              toast('Disimpan dalam peranti. Akan dihantar bila online.');
+              S.go(ringkasanUrl);
+            }, function () { gagal('Tidak dapat menyimpan dalam peranti. Jangan tutup skrin ini; cuba lagi bila ada sambungan.'); });
+        }
+        if (navigator.onLine === false) return beratur();
         api('submitAttendance', { tarikh: tarikh, class_id: cls.class_id, absent: ids, client_ref: ref }).then(function (r) {
+          S.data.removeFor(tarikh, cls.class_id); // item lama dalam baris gilir tidak boleh menimpa hantaran ini
+          S.data.rememberRecord(r);
           lastResult = r;
           toast(r.duplicate ? 'Rekod ini sudah dihantar.' : (r.replaced ? 'Kehadiran dikemas kini.' : 'Kehadiran dihantar.'));
-          S.go('/ringkasan?' + qs({ k: cls.class_id, t: tarikh === b.today ? '' : tarikh }));
+          S.go(ringkasanUrl);
         }).catch(function (e) {
-          sending = false; submit.disabled = false; submit.textContent = rec ? 'Hantar kemas kini' : 'Hantar';
-          errBox.textContent = (e.code === 0 ? 'Tiada sambungan ke pelayan. Data anda kekal di skrin; tekan Hantar semula bila sambungan pulih.' : e.message);
-          errBox.classList.remove('hidden');
+          if (S.data.isNetErr(e)) return beratur();
+          gagal(e.message);
         });
       }
       submit.disabled = !!block;
@@ -242,7 +274,11 @@
       });
 
       var info = null;
-      if (rec) {
+      if (res.takPasti) {
+        info = h('div', { class: 'alert warn', text: 'Tiada sambungan, jadi rekod di pelayan tidak dapat disemak. Jika kelas ini sudah dihantar, hantaran anda akan menggantikannya.' });
+      } else if (rec && rec.pending) {
+        info = h('div', { class: 'alert warn', text: 'Ada hantaran belum sampai ke pelayan (disimpan ' + hhmm(rec.submitted_at) + '). Menghantar akan menggantikannya.' });
+      } else if (rec) {
         info = h('div', { class: 'alert info', text: 'Sudah dihantar oleh ' + rec.submitted_by_nama + ' (' + hhmm(rec.submitted_at) + ').' +
           (rec.updated_by_nama ? ' Dikemas kini oleh ' + rec.updated_by_nama + ' (' + hhmm(rec.updated_at) + ').' : '') + ' Menghantar akan menggantikan rekod ini.' });
       }
@@ -287,7 +323,10 @@
       setContent(box, h('div', {}, [
         pageTitle('Ringkasan: ' + namaKelas),
         h('p', { class: 'muted', text: S.fmtDate(tarikh) }),
-        bareru ? h('div', { class: 'alert ok', text: rec.duplicate ? 'Rekod ini sudah dihantar sebelum ini (tiada perubahan).' : (rec.replaced ? 'Kehadiran dikemas kini.' : 'Kehadiran berjaya dihantar.') }) : null,
+        rec.pending ? h('div', { class: 'alert warn', role: 'status', text: rec.status === 'Gagal'
+          ? 'Hantaran ini ditolak pelayan: ' + rec.error + ' (lihat Status Sync).'
+          : 'Menunggu hantar (offline). Disimpan dalam peranti dan akan dihantar bila online.' }) : null,
+        bareru && !rec.pending ? h('div', { class: 'alert ok', text: rec.duplicate ? 'Rekod ini sudah dihantar sebelum ini (tiada perubahan).' : (rec.replaced ? 'Kehadiran dikemas kini.' : 'Kehadiran berjaya dihantar.') }) : null,
         h('div', { class: 'stats' }, [
           stat('Jumlah murid', rec.jumlah_murid, ''), stat('Hadir', rec.hadir, 'good'), stat('Tidak hadir', rec.tidak_hadir, rec.tidak_hadir ? 'bad' : ''),
           stat('Kehadiran', rec.peratus + '%', '')
@@ -297,7 +336,7 @@
           tidak.length
             ? h('ol', { class: 'namelist' }, tidak.map(function (a) { return h('li', { text: a.nama }); }))
             : h('p', { class: 'muted', text: 'Tiada. Semua murid hadir.' }),
-          h('p', { class: 'small muted', text: 'Dihantar oleh ' + rec.submitted_by_nama + ' (' + hhmm(rec.submitted_at) + ')' +
+          h('p', { class: 'small muted', text: (rec.pending ? 'Disimpan oleh ' : 'Dihantar oleh ') + rec.submitted_by_nama + ' (' + hhmm(rec.submitted_at) + ')' +
             (rec.updated_by_nama ? '. Dikemas kini oleh ' + rec.updated_by_nama + ' (' + hhmm(rec.updated_at) + ')' : '') + '.' })
         ]),
         h('div', { class: 'btnrow' }, [
@@ -319,12 +358,24 @@
         var r = lastResult; lastResult = null;
         return show(b, r, tarikh, cls.nama_kelas, true);
       }
-      return api('getAttendance', { tarikh: tarikh, class_id: cls.class_id }).then(function (res) {
-        if (!res.record) {
-          return setContent(box, h('div', {}, [pageTitle('Ringkasan: ' + cls.nama_kelas), h('div', { class: 'alert warn', text: 'Kehadiran kelas ini belum dihantar untuk ' + S.fmtDate(tarikh) + '.' }),
-            link('Ambil kehadiran', '#/borang?' + qs({ k: cls.class_id, t: tarikh === b.today ? '' : tarikh }))]));
-        }
-        show(b, res.record, tarikh, cls.nama_kelas, false);
+      function tiada(teks) {
+        setContent(box, h('div', {}, [pageTitle('Ringkasan: ' + cls.nama_kelas), h('div', { class: 'alert warn', text: teks }),
+          link('Ambil kehadiran', '#/borang?' + qs({ k: cls.class_id, t: tarikh === b.today ? '' : tarikh }))]));
+      }
+      function tersimpan() {
+        return S.data.getRecord(tarikh, cls.class_id).then(function (r) {
+          if (r) return show(b, r, tarikh, cls.nama_kelas, false);
+          tiada('Tiada sambungan dan tiada salinan rekod kelas ini dalam peranti.');
+        });
+      }
+      return S.data.pendingFor(tarikh, cls.class_id).then(function (item) {
+        if (item) return show(b, S.data.localSummary(item), tarikh, cls.nama_kelas, false);
+        if (b.offline) return tersimpan();
+        return api('getAttendance', { tarikh: tarikh, class_id: cls.class_id }).then(function (res) {
+          if (!res.record) return tiada('Kehadiran kelas ini belum dihantar untuk ' + S.fmtDate(tarikh) + '.');
+          S.data.rememberRecord(res.record);
+          show(b, res.record, tarikh, cls.nama_kelas, false);
+        }, function (e) { if (S.data.isNetErr(e)) return tersimpan(); throw e; });
       });
     }).catch(function (e) {
       setContent(box, h('div', {}, [pageTitle('Ringkasan'), loadError(e, function () { S.render(); })]));
